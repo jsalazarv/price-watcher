@@ -9,6 +9,11 @@ describe("createChatClient", () => {
     expect(client).toBeInstanceOf(ClaudeChatClient);
   });
 
+  it("usa el proveedor claude cuando AI_PROVIDER llega vacío (secret no configurado)", () => {
+    const client = createChatClient({ AI_PROVIDER: "", ANTHROPIC_API_KEY: "test-key" } as NodeJS.ProcessEnv);
+    expect(client).toBeInstanceOf(ClaudeChatClient);
+  });
+
   it("lanza un error descriptivo si falta ANTHROPIC_API_KEY con el proveedor claude", () => {
     expect(() => createChatClient({} as NodeJS.ProcessEnv)).toThrow(/ANTHROPIC_API_KEY/);
   });

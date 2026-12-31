@@ -3,7 +3,9 @@ import { ClaudeChatClient } from "./ClaudeChatClient.js";
 import { OllamaChatClient } from "./OllamaChatClient.js";
 
 export function createChatClient(env: NodeJS.ProcessEnv = process.env): ChatCompletionClient {
-  const provider = env.AI_PROVIDER ?? "claude";
+  // `||` y no `??`: en GitHub Actions un secret ausente llega como string vacío,
+  // que debe tratarse igual que una variable no definida.
+  const provider = env.AI_PROVIDER?.trim() || "claude";
 
   switch (provider) {
     case "claude": {
