@@ -5,9 +5,9 @@ export class ClaudeChatClient implements ChatCompletionClient {
   private client: Anthropic;
   private model: string;
 
-  constructor(apiKey: string, model: string = "claude-sonnet-5") {
+  constructor(apiKey: string, model?: string) {
     this.client = new Anthropic({ apiKey });
-    this.model = model;
+    this.model = model ?? "claude-sonnet-5";
   }
 
   async complete(prompt: string): Promise<string> {
@@ -22,14 +22,9 @@ export class ClaudeChatClient implements ChatCompletionClient {
       ],
     });
 
-    const textBlocks = response.content.filter((block) => block.type === "text");
-    const concatenatedText = textBlocks
-      .map((block) => {
-        if (block.type === "text") {
-          return block.text;
-        }
-        return "";
-      })
+    const concatenatedText = response.content
+      .filter((block) => block.type === "text")
+      .map((block) => block.text)
       .join("");
 
     return concatenatedText;
