@@ -37,6 +37,10 @@ async function priceProduct(
   }
 }
 
+function toError(err: unknown): Error {
+  return err instanceof Error ? err : new Error(String(err));
+}
+
 async function notify(
   deps: Pick<RunDependencies, "notifier">,
   evaluations: GroupEvaluation[]
@@ -46,7 +50,7 @@ async function notify(
   try {
     await deps.notifier.sendSilent(formatDailyReport(evaluations));
   } catch (err) {
-    notificationErrors.push(err instanceof Error ? err : new Error(String(err)));
+    notificationErrors.push(toError(err));
   }
 
   for (const evaluation of evaluations) {
@@ -57,20 +61,34 @@ async function notify(
     try {
       await deps.notifier.sendUrgent(formatUrgentAlert(evaluation));
     } catch (err) {
-      notificationErrors.push(err instanceof Error ? err : new Error(String(err)));
+      notificationErrors.push(toError(err));
     }
   }
 
   return notificationErrors;
 }
 
+async function priceGroupProducts(
+  deps: Pick<RunDependencies, "fetchContent" | "extractor">,
+  group: ProductGroup
+): Promise<PricedProduct[]> {
+  // Secuencial a propósito: el wiring real comparte una única `Page` de Playwright
+  // para toda la corrida, y navegarla concurrentemente (Promise.all) es inseguro
+  // — la segunda navegación puede pisar o abortar la primera.
+  const pricedProducts: PricedProduct[] = [];
+
+  for (const product of group.products) {
+    pricedProducts.push(await priceProduct(deps, group, product));
+  }
+
+  return pricedProducts;
+}
+
 export async function run(deps: RunDependencies): Promise<void> {
   const evaluations: GroupEvaluation[] = [];
 
   for (const group of deps.groups) {
-    const pricedProducts = await Promise.all(
-      group.products.map((product) => priceProduct(deps, group, product))
-    );
+    const pricedProducts = await priceGroupProducts(deps, group);
     const evaluation = evaluateGroup(group, pricedProducts, deps.history.groups[group.id]);
     deps.history.groups[group.id] = evaluation.updatedHistoryEntry;
     evaluations.push(evaluation);

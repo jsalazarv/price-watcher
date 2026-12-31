@@ -4,28 +4,52 @@ import type { PriceExtractor } from "../src/extraction/PriceExtractor.js";
 import type { PriceHistory, ProductGroup } from "../src/types.js";
 
 type GroupWithPrice = ProductGroup & { __price: number | null };
+type GroupWithPrices = ProductGroup & { __prices: Record<string, number | null> };
+type DepsGroup = GroupWithPrice | GroupWithPrices;
 
 function group(id: string, threshold: number, price: number | null, url = id + "-url") {
   return { id, label: id, thresholdMxn: threshold, products: [{ name: id, store: "bodega-aurrera" as const, url }], __price: price };
+}
+
+function groupWithProducts(
+  id: string,
+  threshold: number,
+  products: Array<{ name: string; url: string; price: number | null }>
+): GroupWithPrices {
+  return {
+    id,
+    label: id,
+    thresholdMxn: threshold,
+    products: products.map(({ name, url }) => ({ name, store: "bodega-aurrera" as const, url })),
+    __prices: Object.fromEntries(products.map(({ url, price }) => [url, price])),
+  };
 }
 
 function contentFor(url: string): string {
   return "contenido de " + url;
 }
 
-function buildPriceByContent(groups: GroupWithPrice[]): Map<string, number | null> {
+function priceForUrl(depsGroup: DepsGroup, url: string): number | null {
+  if ("__prices" in depsGroup) {
+    const price = depsGroup.__prices[url];
+    return price === undefined ? null : price;
+  }
+  return depsGroup.__price;
+}
+
+function buildPriceByContent(groups: DepsGroup[]): Map<string, number | null> {
   const priceByContent = new Map<string, number | null>();
 
   for (const g of groups) {
     for (const product of g.products) {
-      priceByContent.set(contentFor(product.url), g.__price);
+      priceByContent.set(contentFor(product.url), priceForUrl(g, product.url));
     }
   }
 
   return priceByContent;
 }
 
-function buildFailingUrls(groups: GroupWithPrice[], failUrlsOf: string[]): Set<string> {
+function buildFailingUrls(groups: DepsGroup[], failUrlsOf: string[]): Set<string> {
   const failingGroupIds = new Set(failUrlsOf);
 
   return new Set(
@@ -36,14 +60,29 @@ function buildFailingUrls(groups: GroupWithPrice[], failUrlsOf: string[]): Set<s
 }
 
 function makeDeps(
-  groups: GroupWithPrice[],
+  groups: DepsGroup[],
   history: PriceHistory,
   options: { failUrlsOf?: string[] } = {}
 ): RunDependencies {
   const priceByContent = buildPriceByContent(groups);
   const failingUrls = buildFailingUrls(groups, options.failUrlsOf ?? []);
 
+  // Simula la restricción real: todos los fetches comparten una sola `Page` de
+  // Playwright (ver wiring en src/run.ts), así que dos navegaciones concurrentes
+  // sobre ella son inseguras. Si `run` alguna vez dispara fetches en paralelo para
+  // un mismo grupo, este contador lo expone en vez de dejarlo pasar en silencio.
+  let inFlightFetches = 0;
+
   const fetchContent = vi.fn(async (url: string): Promise<string> => {
+    inFlightFetches += 1;
+    const concurrentCallDetected = inFlightFetches > 1;
+    await Promise.resolve();
+    inFlightFetches -= 1;
+
+    if (concurrentCallDetected) {
+      throw new Error(`fetchContent: navegación concurrente detectada para ${url}; la Page compartida no la soporta`);
+    }
+
     if (failingUrls.has(url)) {
       throw new Error(`fetchContent: no se pudo cargar ${url}`);
     }
@@ -102,5 +141,23 @@ describe("run", () => {
     (deps.notifier.sendUrgent as any).mockRejectedValue(new Error("telegram caído"));
     await expect(run(deps)).rejects.toThrow();
     expect(deps.saveHistory).toHaveBeenCalled();
+  });
+
+  it("procesa todos los productos de un grupo con varias tiendas sin solaparlos sobre la Page compartida", async () => {
+    const g = groupWithProducts("multi", 20, [
+      { name: "producto-a", url: "a-url", price: 30 },
+      { name: "producto-b", url: "b-url", price: 18 },
+    ]);
+    const deps = makeDeps([g], { groups: {} });
+
+    await run(deps);
+
+    expect(deps.fetchContent).toHaveBeenCalledWith("a-url");
+    expect(deps.fetchContent).toHaveBeenCalledWith("b-url");
+    expect(deps.saveHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groups: { multi: { alerted: true, lastPrices: { "a-url": 30, "b-url": 18 } } },
+      })
+    );
   });
 });
