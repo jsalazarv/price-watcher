@@ -31,4 +31,24 @@ describe("LlmPriceExtractor", () => {
     const extractor = new LlmPriceExtractor(fakeClient("0"));
     expect(await extractor.extractPrice("...", "Leche")).toBeNull();
   });
+
+  it("toma solo el primer token de precio cuando la respuesta trae ruido numérico", async () => {
+    const extractor = new LlmPriceExtractor(fakeClient("18.50 MXN 378 g"));
+    expect(await extractor.extractPrice("...", "Leche")).toBe(18.5);
+  });
+
+  it("interpreta el separador de miles sin partir el precio", async () => {
+    const extractor = new LlmPriceExtractor(fakeClient("$1,299.00"));
+    expect(await extractor.extractPrice("...", "Leche")).toBe(1299);
+  });
+
+  it("avisa en el log con la respuesta cruda cuando no logra interpretar un precio", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const extractor = new LlmPriceExtractor(fakeClient("No encontré el precio en esta página."));
+
+    await extractor.extractPrice("...", "Leche");
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("No encontré el precio en esta página."));
+    warn.mockRestore();
+  });
 });
