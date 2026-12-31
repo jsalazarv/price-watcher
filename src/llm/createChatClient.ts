@@ -1,5 +1,6 @@
 import { ChatCompletionClient } from "./ChatCompletionClient.js";
 import { ClaudeChatClient } from "./ClaudeChatClient.js";
+import { OllamaChatClient } from "./OllamaChatClient.js";
 
 export function createChatClient(env: NodeJS.ProcessEnv = process.env): ChatCompletionClient {
   const provider = env.AI_PROVIDER ?? "claude";
@@ -15,7 +16,12 @@ export function createChatClient(env: NodeJS.ProcessEnv = process.env): ChatComp
     }
 
     case "ollama": {
-      throw new Error("proveedor no soportado todavía");
+      const baseUrl = env.OLLAMA_BASE_URL;
+      if (!baseUrl) {
+        throw new Error("OLLAMA_BASE_URL es requerido cuando AI_PROVIDER=ollama");
+      }
+      const model = env.OLLAMA_MODEL ?? "llama3";
+      return new OllamaChatClient(baseUrl, model);
     }
 
     default: {
