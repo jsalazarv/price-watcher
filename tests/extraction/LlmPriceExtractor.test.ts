@@ -26,4 +26,9 @@ describe("LlmPriceExtractor", () => {
     const extractor = new LlmPriceExtractor(fakeClient("No encontré el precio en esta página."));
     expect(await extractor.extractPrice("...", "Leche")).toBeNull();
   });
+
+  it("devuelve null cuando el precio parseado no es positivo", async () => {
+    const extractor = new LlmPriceExtractor(fakeClient("0"));
+    expect(await extractor.extractPrice("...", "Leche")).toBeNull();
+  });
 });

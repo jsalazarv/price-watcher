@@ -14,7 +14,7 @@ ${pageContent}`;
     const response = await this.client.complete(prompt);
 
     // Step 1: trim
-    let trimmed = response.trim();
+    const trimmed = response.trim();
 
     // Step 2: check if "NONE" (case-insensitive)
     if (trimmed.toUpperCase() === "NONE") {
