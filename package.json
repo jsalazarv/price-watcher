@@ -1,0 +1,22 @@
+{
+  "name": "price-watcher",
+  "version": "0.1.0",
+  "description": "Price watcher tool powered by AI",
+  "type": "module",
+  "main": "dist/run.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "tsx src/run.ts"
+  },
+  "dependencies": {
+    "playwright": "latest",
+    "@anthropic-ai/sdk": "latest"
+  },
+  "devDependencies": {
+    "typescript": "latest",
+    "vitest": "latest",
+    "tsx": "latest",
+    "@types/node": "latest"
+  }
+}
