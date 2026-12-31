@@ -143,6 +143,22 @@ describe("run", () => {
     expect(deps.saveHistory).toHaveBeenCalled();
   });
 
+  it("señala un fallo sistémico cuando el 100% de los productos queda sin precio", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const g = group("g1", 20, 15);
+    const deps = makeDeps([g], { groups: {} }, { failUrlsOf: ["g1"] });
+
+    await expect(run(deps)).rejects.toThrow(/sistémico/);
+
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("sistémico"));
+    expect(deps.saveHistory).toHaveBeenCalled();
+    expect(deps.notifier.sendSilent).toHaveBeenCalledTimes(1);
+
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
   it("procesa todos los productos de un grupo con varias tiendas sin solaparlos sobre la Page compartida", async () => {
     const g = groupWithProducts("multi", 20, [
       { name: "producto-a", url: "a-url", price: 30 },
