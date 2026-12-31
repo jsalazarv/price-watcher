@@ -1,0 +1,16 @@
+{
+  "groups": [
+    {
+      "id": "leche-evaporada",
+      "label": "Leche evaporada",
+      "thresholdMxn": 20,
+      "products": [
+        {
+          "name": "Aurrera",
+          "store": "bodega-aurrera",
+          "url": "https://www.bodegaaurrera.com.mx/ip/mezcla-de-leche-aurrera-evaporada-378-g/00750649501395?classType=REGULAR&from=/search"
+        }
+      ]
+    }
+  ]
+}
